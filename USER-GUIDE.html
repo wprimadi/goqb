@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>goqb User Guide: From Beginner to Expert</title>
+    <!-- Pico CSS for clean, professional default typography and dark/light modes -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <!-- Prism.js for Go syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    <style>
+        :root {
+            --pico-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --pico-font-size: 105%;
+        }
+        main {
+            padding-top: 2rem;
+            padding-bottom: 4rem;
+        }
+        pre {
+            border-radius: 8px;
+            font-size: 0.9em;
+        }
+        nav.toc {
+            background-color: var(--pico-card-background-color);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+            box-shadow: var(--pico-box-shadow);
+        }
+        nav.toc ul {
+            list-style-type: none;
+            padding-left: 0;
+            margin-bottom: 0;
+        }
+        nav.toc ul li {
+            margin-bottom: 0.5rem;
+        }
+        nav.toc ul li a {
+            text-decoration: none;
+            color: var(--pico-primary);
+        }
+        nav.toc ul li a:hover {
+            text-decoration: underline;
+        }
+        h2 {
+            margin-top: 3rem;
+            border-bottom: 2px solid var(--pico-muted-border-color);
+            padding-bottom: 0.5rem;
+        }
+        h3 {
+            margin-top: 2rem;
+        }
+        .header-title {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        .header-title h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .header-title p {
+            font-size: 1.25rem;
+            color: var(--pico-muted-color);
+        }
+    </style>
+</head>
+<body>
+
+<main class="container">
+    <div class="header-title">
+        <h1>goqb User Guide</h1>
+        <p>From Beginner to Expert</p>
+    </div>
+
+    <p>Welcome to the official User Guide for <strong>goqb</strong> (Go Query Builder). Whether you are a beginner building your first Go backend or an experienced engineer optimizing high-throughput services, this guide will provide you with a structured, step-by-step masterclass on how to use <code>goqb</code> effectively.</p>
+
+    <nav class="toc">
+        <h4>Table of Contents</h4>
+        <ul>
+            <li><a href="#1-introduction">1. Introduction</a></li>
+            <li><a href="#2-getting-started">2. Getting Started</a></li>
+            <li><a href="#3-building-queries">3. Building Queries (The Basics)</a></li>
+            <li><a href="#4-data-manipulation">4. Data Manipulation (CRUD)</a></li>
+            <li><a href="#5-advanced-querying">5. Advanced Querying</a></li>
+            <li><a href="#6-reusability">6. Reusability & Productivity</a></li>
+            <li><a href="#7-performance">7. Performance & Optimization</a></li>
+            <li><a href="#8-production">8. Production & Enterprise Features</a></li>
+        </ul>
+    </nav>
+
+    <section id="1-introduction">
+        <h2>1. Introduction</h2>
+        
+        <h3>What is goqb?</h3>
+        <p><strong>goqb</strong> is a lightweight, high-performance query builder for Go. It provides a chainable, fluent API for constructing SQL queries without the heavy abstraction overhead of traditional ORMs like GORM.</p>
+
+        <h3>Core Philosophy</h3>
+        <ul>
+            <li><strong>Explicit over Implicit:</strong> No "magic" queries happening behind the scenes. What you write is what executes.</li>
+            <li><strong>Performance First:</strong> Designed to minimize memory allocations and utilize prepared statement caching, achieving near raw-SQL speeds.</li>
+            <li><strong>Secure by Default:</strong> Every constructed query uses parameterized binding to prevent SQL injection.</li>
+        </ul>
+    </section>
+
+    <section id="2-getting-started">
+        <h2>2. Getting Started</h2>
+
+        <h3>Installation</h3>
+        <p>Ensure you have Go 1.21 or later, then run:</p>
+        <pre><code class="language-bash">go get github.com/wprimadi/goqb</code></pre>
+
+        <h3>Initializing the Connection</h3>
+        <p><code>goqb</code> acts as a thin wrapper around the standard <code>database/sql</code> package. You simply pass your existing SQL connection to initialize it.</p>
+<pre><code class="language-go">package main
+
+import (
+    "database/sql"
+    "log"
+
+    "github.com/wprimadi/goqb"
+    _ "github.com/go-sql-driver/mysql" // Import the driver
+)
+
+func main() {
+    // 1. Open standard database connection
+    db, err := sql.Open("mysql", "user:pass@tcp(127.0.0.1:3306)/mydb")
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    // 2. Wrap it with goqb and specify the dialect
+    qb := goqb.New(db, goqb.WithDialect(goqb.DialectMySQL))
+    defer qb.Close()
+
+    // Ready to query!
+}</code></pre>
+        <p><em>Note: Supported dialects currently include <code>goqb.DialectMySQL</code>, <code>goqb.DialectPostgres</code>, and <code>goqb.DialectSQLite</code>.</em></p>
+    </section>
+
+    <section id="3-building-queries">
+        <h2>3. Building Queries (The Basics)</h2>
+
+        <h3>Selecting Data</h3>
+        <p>To select data, specify the table and the target struct. <code>goqb</code> automatically maps snake_case database columns to your struct fields using the <code>db</code> tag.</p>
+<pre><code class="language-go">type User struct {
+    ID    int64  `db:"id"`
+    Name  string `db:"name"`
+    Email string `db:"email"`
+}
+
+var users []User
+
+// SELECT * FROM users
+_, err := qb.Table("users").Get(&users)</code></pre>
+        
+        <p>To limit the columns returned:</p>
+<pre><code class="language-go">// SELECT id, name FROM users
+_, err := qb.Table("users").Select("id", "name").Get(&users)</code></pre>
+
+        <h3>Filtering with WHERE</h3>
+        <p><code>goqb</code> makes filtering simple and safe through parameterized inputs.</p>
+<pre><code class="language-go">// Single condition
+// SELECT * FROM users WHERE status = 'active'
+_, err := qb.Table("users").Where("status = ?", "active").Get(&users)
+
+// Chained AND conditions
+// SELECT * FROM users WHERE status = 'active' AND age > 18
+_, err = qb.Table("users").
+    Where("status = ?", "active").
+    Where("age > ?", 18).
+    Get(&users)
+
+// OR conditions
+_, err = qb.Table("users").
+    Where("role = ?", "admin").
+    OrWhere("role = ?", "moderator").
+    Get(&users)</code></pre>
+
+        <h3>IN Clauses</h3>
+        <p>No need to manually build placeholders for slices!</p>
+<pre><code class="language-go">// SELECT * FROM users WHERE id IN (1, 2, 3)
+_, err := qb.Table("users").WhereIn("id", 1, 2, 3).Get(&users)</code></pre>
+
+        <h3>Sorting and Limits</h3>
+<pre><code class="language-go">// SELECT * FROM users ORDER BY created_at DESC LIMIT 10 OFFSET 20
+_, err := qb.Table("users").
+    OrderBy("created_at", "DESC").
+    Limit(10).
+    Offset(20).
+    Get(&users)</code></pre>
+
+        <h3>Fetching a Single Row</h3>
+        <p>Use <code>.First()</code> instead of <code>.Get()</code> when you only expect one record. It will automatically apply <code>LIMIT 1</code> and return <code>sql.ErrNoRows</code> if nothing is found.</p>
+<pre><code class="language-go">var user User
+_, err := qb.Table("users").Where("id = ?", 1).First(&user)
+if err == goqb.ErrNotFound {
+    // Handle specific not found scenario
+}</code></pre>
+    </section>
+
+    <section id="4-data-manipulation">
+        <h2>4. Data Manipulation (CRUD)</h2>
+
+        <h3>Inserting Data</h3>
+        <p>Pass a <code>map[string]interface{}</code> to insert data.</p>
+<pre><code class="language-go">result, err := qb.Table("users").Insert(map[string]interface{}{
+    "name":       "John Doe",
+    "email":      "john@example.com",
+    "created_at": time.Now(),
+})
+
+// Retrieve the newly inserted ID
+insertedID := result.LastInsertId()
+
+// Inspect the executed query
+fmt.Println(result.SQL())      // INSERT INTO users (created_at, email, name) VALUES (?, ?, ?)
+fmt.Println(result.Duration()) // 1.5ms</code></pre>
+        <p><em>(For PostgreSQL, use <code>.InsertReturning()</code> to get the inserted data back if needed, as PG does not support LastInsertId via the standard driver in all cases).</em></p>
+
+        <h3>Updating Data</h3>
+        <p>Always chain <code>.Where()</code> before <code>.Update()</code> to prevent updating the entire table!</p>
+<pre><code class="language-go">result, err := qb.Table("users").
+    Where("id = ?", 1).
+    Update(map[string]interface{}{
+        "name": "John Updated",
+    })
+fmt.Println(result.RowsAffected()) // 1</code></pre>
+
+        <h3>Deleting Data</h3>
+<pre><code class="language-go">result, err := qb.Table("users").Where("id = ?", 1).Delete()
+fmt.Println(result.RowsAffected()) // 1</code></pre>
+
+        <h3>Upsert (Insert or Update)</h3>
+        <p>Upserts gracefully handle constraints. If a row exists (based on a unique key), it updates it; otherwise, it inserts it.</p>
+<pre><code class="language-go">// MySQL: ON DUPLICATE KEY UPDATE
+// Postgres: ON CONFLICT (email) DO UPDATE
+_, err := qb.Table("users").Upsert(map[string]interface{}{
+    "email": "unique@example.com",
+    "name":  "Jane Doe",
+}, "email") // "email" parameter is the conflict target (required for Postgres)</code></pre>
+
+        <h3>Query Introspection</h3>
+        <p>Every execution method returns a <code>*QueryResult</code> struct for thread-safe, per-call introspection without any global mutable state.</p>
+<pre><code class="language-go">result, err := qb.Table("users").Where("active = ?", 1).Get(&users)
+
+fmt.Println(result.SQL())          // SELECT * FROM users WHERE active = ?
+fmt.Println(result.Args())         // [1]
+fmt.Println(result.Duration())     // 2.3ms
+fmt.Println(result.RowsAffected()) // 0 (for SELECT)
+fmt.Println(result.LastInsertId()) // 0 (for SELECT)</code></pre>
+
+        <p>For pre-execution inspection, use <code>ToSQL()</code>:</p>
+<pre><code class="language-go">query, args := qb.Table("users").Where("id = ?", 1).ToSQL()
+// query = "SELECT * FROM users WHERE id = ?"
+// args  = [1]</code></pre>
+
+        <h4>Debug Mode</h4>
+        <p>Enable verbose SQL logging for a single call chain without affecting the global instance:</p>
+<pre><code class="language-go">// Logs the SQL and args for just this query
+result, _ := qb.Debug().Table("users").Where("id = ?", 1).First(&user)</code></pre>
+    </section>
+
+    <section id="5-advanced-querying">
+        <h2>5. Advanced Querying</h2>
+
+        <h3>Joins</h3>
+        <p>You can combine data from multiple tables fluently.</p>
+<pre><code class="language-go">type OrderDetails struct {
+    OrderID   int    `db:"order_id"`
+    UserName  string `db:"user_name"`
+    Total     int    `db:"total"`
+}
+
+var results []OrderDetails
+
+qb.Table("orders").
+    Select("orders.id as order_id", "users.name as user_name", "orders.total").
+    Join("users", "users.id = orders.user_id").
+    Where("orders.status = ?", "completed").
+    Get(&results) // returns (*QueryResult, error)</code></pre>
+        <p>Supported join types: <code>Join()</code>, <code>LeftJoin()</code>, <code>RightJoin()</code>, <code>CrossJoin()</code>.</p>
+
+        <h3>Aggregations</h3>
+        <p>Retrieve mathematical summaries easily:</p>
+<pre><code class="language-go">// Count
+totalUsers, _ := qb.Table("users").Where("active = ?", 1).Count()
+
+// Sum
+totalRevenue, _ := qb.Table("orders").Sum("amount")
+
+// Max
+highestPrice, _ := qb.Table("products").Max("price")</code></pre>
+    </section>
+
+    <section id="6-reusability">
+        <h2>6. Reusability & Productivity</h2>
+
+        <h3>Pagination Helper</h3>
+        <p>Pagination is often tedious. <code>goqb</code> provides a built-in helper that automatically counts total rows and applies offsets.</p>
+<pre><code class="language-go">var users []User
+page := 1
+perPage := 20
+
+result, err := qb.Table("users").OrderBy("created_at", "DESC").Paginate(page, perPage, &users)
+
+// Use the result object for your frontend response
+fmt.Println(result.TotalRows)  // e.g., 1450
+fmt.Println(result.TotalPages) // e.g., 73
+fmt.Println(result.Data)       // The actual slice</code></pre>
+
+        <h3>Conditional Queries (When)</h3>
+        <p>Avoid messy <code>if</code> statements breaking your query chain by using <code>.When()</code>.</p>
+<pre><code class="language-go">// Only filter by role if role is not empty string
+qb.Table("users").
+    When(role != "", func(b *goqb.Builder) *goqb.Builder {
+        return b.Where("role = ?", role)
+    }).
+    Get(&users) // returns (*QueryResult, error)</code></pre>
+
+        <h3>Query Scopes (Apply)</h3>
+        <p>Extract common query logic into reusable functions.</p>
+<pre><code class="language-go">// Define a reusable scope
+OnlyActive := func(b *goqb.Builder) *goqb.Builder {
+    return b.Where("status = ?", "active")
+}
+
+Recent := func(b *goqb.Builder) *goqb.Builder {
+    return b.OrderBy("created_at", "DESC").Limit(5)
+}
+
+// Apply them cleanly
+_, err := qb.Table("users").Apply(OnlyActive, Recent).Get(&users)</code></pre>
+    </section>
+
+    <section id="7-performance">
+        <h2>7. Performance & Optimization</h2>
+
+        <h3>Query Result Caching</h3>
+        <p><code>goqb</code> includes an in-memory TTL cache to instantly serve read-heavy data.</p>
+        <p><strong>Setup:</strong></p>
+<pre><code class="language-go">qb := goqb.New(db, goqb.WithQueryCache(true))</code></pre>
+        <p><strong>Usage:</strong></p>
+<pre><code class="language-go">// This query hits the DB once, then serves from memory for 5 minutes
+qb.Table("settings").Cache(5 * time.Minute).Get(&settings)
+
+// Force exactly this one call to bypass cache and hit DB
+qb.Table("settings").Cache(5 * time.Minute).NoCache().Get(&settings)</code></pre>
+
+        <h3>Zero-Allocation Scanner</h3>
+        <p>Standard <code>.Get()</code> uses Go's <code>reflect</code> package to map fields. For extreme performance bottlenecks (e.g., millions of rows read per second), use <code>GetWithScanner</code>.</p>
+<pre><code class="language-go">// Define a hardcoded scanner (no reflection used!)
+scanner := goqb.ScanFunc(func(rows *sql.Rows, dest interface{}) error {
+    slice := dest.(*[]User)
+    for rows.Next() {
+        var u User
+        if err := rows.Scan(&u.ID, &u.Name, &u.Email); err != nil {
+            return err
+        }
+        *slice = append(*slice, u)
+    }
+    return rows.Err()
+})
+
+_, err := qb.Table("users").GetWithScanner(scanner, &users)</code></pre>
+    </section>
+
+    <section id="8-production">
+        <h2>8. Production & Enterprise Features</h2>
+
+        <h3>Transactions</h3>
+        <p><code>goqb</code> manages transaction lifecycle safely. If your function returns an error, it automatically <code>ROLLBACK</code>. If it succeeds, it <code>COMMIT</code>.</p>
+<pre><code class="language-go">err := qb.Transaction(func(tx *goqb.Tx) error {
+    // Deduct from User A
+    _, err := tx.Table("accounts").Where("id = ?", 1).Update(map[string]interface{}{"balance": 900})
+    if err != nil { return err } // triggers rollback
+    
+    // Add to User B
+    _, err = tx.Table("accounts").Where("id = ?", 2).Update(map[string]interface{}{"balance": 1100})
+    if err != nil { return err } // triggers rollback
+
+    return nil // triggers commit
+})</code></pre>
+
+        <h3>Observability & OpenTelemetry</h3>
+        <p>Integrate <code>goqb</code> deeply with Datadog, Prometheus, or Jaeger using the zero-dependency trace hook.</p>
+<pre><code class="language-go">qb := goqb.New(db, goqb.WithTraceFunc(func(ctx context.Context, info goqb.TraceInfo) {
+    // Example: Integrating with OpenTelemetry (code outside goqb)
+    _, span := tracer.Start(ctx, "database." + info.Operation)
+    defer span.End()
+    
+    span.SetAttributes(
+        attribute.String("db.table", info.Table),
+        attribute.String("db.query", info.Query),
+        attribute.Int64("db.duration_ms", info.Duration.Milliseconds()),
+    )
+    
+    if info.Error != nil {
+        span.RecordError(info.Error)
+    }
+}))</code></pre>
+
+        <h3>Model Hooks</h3>
+        <p>Perform automated side-effects automatically whenever a table is manipulated. Ideal for audit logs or <code>updated_at</code> timestamps.</p>
+<pre><code class="language-go">// Automatically set 'updated_at' before any UPDATE to 'users' table
+qb.BeforeUpdate(func(table string, data map[string]interface{}) error {
+    if table == "users" {
+        data["updated_at"] = time.Now()
+    }
+    return nil
+})</code></pre>
+
+        <h3>Mocking for Unit Tests</h3>
+        <p>You can test your application logic without spinning up a real database using <code>MockDB</code>.</p>
+<pre><code class="language-go">func TestLogic(t *testing.T) {
+    mock := goqb.NewMockDB()
+    qb := goqb.NewWithQuerier(mock, goqb.WithDialect(goqb.DialectMySQL))
+    
+    qb.Table("users").Insert(map[string]interface{}{"name": "Test"})
+    
+    if mock.QueryCount() != 1 {
+        t.Errorf("Expected 1 query to be generated")
+    }
+    if mock.LastQuery().Query != "INSERT INTO users (name) VALUES (?)" {
+        t.Errorf("Wrong query generated")
+    }
+}</code></pre>
+    </section>
+
+    <footer style="margin-top: 4rem; text-align: center; border-top: 1px solid var(--pico-muted-border-color); padding-top: 2rem; color: var(--pico-muted-color);">
+        <p><strong>goqb</strong> is designed to get out of your way and let you write straightforward, predictable Go database logic. Happy coding!</p>
+    </footer>
+
+</main>
+
+<!-- Prism.js core and Go language definition -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-go.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+</body>
+</html>
