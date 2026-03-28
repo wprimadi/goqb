@@ -1,5 +1,7 @@
 # goqb
 
+![goqb banner](BANNER.jpeg)
+
 [![Go Reference](https://pkg.go.dev/badge/github.com/wprimadi/goqb.svg)](https://pkg.go.dev/github.com/wprimadi/goqb)
 [![Go Report Card](https://goreportcard.com/badge/github.com/wprimadi/goqb)](https://goreportcard.com/report/github.com/wprimadi/goqb)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
