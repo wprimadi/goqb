@@ -85,7 +85,27 @@ func main() {
 		types[i] = strings.TrimSpace(types[i])
 	}
 
-	// Parse Go files in current directory
+	pkgName, structs := parseStructs(types)
+
+	if len(structs) == 0 {
+		log.Fatalf("goqb-gen: no matching structs found for types: %s", *typeNames)
+	}
+
+	formatted := generateCode(pkgName, structs)
+
+	outFile := *outputFile
+	if outFile == "" {
+		outFile = strings.ToLower(types[0]) + "_goqb.go"
+	}
+
+	if err := os.WriteFile(outFile, formatted, 0644); err != nil {
+		log.Fatalf("goqb-gen: write error: %v", err)
+	}
+
+	fmt.Printf("goqb-gen: wrote %s (%d structs)\n", outFile, len(structs))
+}
+
+func parseStructs(types []string) (string, []structInfo) {
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, ".", nil, parser.ParseComments)
 	if err != nil {
@@ -96,7 +116,6 @@ func main() {
 	var structs []structInfo
 
 	for pn, pkg := range pkgs {
-		// Skip test packages
 		if strings.HasSuffix(pn, "_test") {
 			continue
 		}
@@ -110,39 +129,7 @@ func main() {
 				}
 
 				for _, spec := range genDecl.Specs {
-					typeSpec, ok := spec.(*ast.TypeSpec)
-					if !ok {
-						continue
-					}
-
-					if !containsType(types, typeSpec.Name.Name) {
-						continue
-					}
-
-					structType, ok := typeSpec.Type.(*ast.StructType)
-					if !ok {
-						continue
-					}
-
-					info := structInfo{Name: typeSpec.Name.Name}
-					for _, field := range structType.Fields.List {
-						if field.Tag == nil {
-							continue
-						}
-						tag := extractDBTag(field.Tag.Value)
-						if tag == "" || tag == "-" {
-							continue
-						}
-						if len(field.Names) == 0 {
-							continue
-						}
-						info.Fields = append(info.Fields, structField{
-							Name:  field.Names[0].Name,
-							DBTag: tag,
-						})
-					}
-
-					if len(info.Fields) > 0 {
+					if info, ok := extractStructFromSpec(spec, types); ok {
 						structs = append(structs, info)
 					}
 				}
@@ -150,11 +137,46 @@ func main() {
 		}
 	}
 
-	if len(structs) == 0 {
-		log.Fatalf("goqb-gen: no matching structs found for types: %s", *typeNames)
+	return pkgName, structs
+}
+
+func extractStructFromSpec(spec ast.Spec, types []string) (structInfo, bool) {
+	typeSpec, ok := spec.(*ast.TypeSpec)
+	if !ok {
+		return structInfo{}, false
 	}
 
-	// Generate code
+	if !containsType(types, typeSpec.Name.Name) {
+		return structInfo{}, false
+	}
+
+	structType, ok := typeSpec.Type.(*ast.StructType)
+	if !ok {
+		return structInfo{}, false
+	}
+
+	info := structInfo{Name: typeSpec.Name.Name}
+	for _, field := range structType.Fields.List {
+		if field.Tag == nil || len(field.Names) == 0 {
+			continue
+		}
+		tag := extractDBTag(field.Tag.Value)
+		if tag == "" || tag == "-" {
+			continue
+		}
+		info.Fields = append(info.Fields, structField{
+			Name:  field.Names[0].Name,
+			DBTag: tag,
+		})
+	}
+
+	if len(info.Fields) == 0 {
+		return structInfo{}, false
+	}
+	return info, true
+}
+
+func generateCode(pkgName string, structs []structInfo) []byte {
 	tmpl, err := template.New("scanner").Parse(scannerTemplate)
 	if err != nil {
 		log.Fatalf("goqb-gen: template error: %v", err)
@@ -173,23 +195,12 @@ func main() {
 		log.Fatalf("goqb-gen: execute error: %v", err)
 	}
 
-	// Format the generated code
 	formatted, err := format.Source(buf.Bytes())
 	if err != nil {
 		log.Fatalf("goqb-gen: format error: %v\nGenerated:\n%s", err, buf.String())
 	}
 
-	// Determine output file
-	outFile := *outputFile
-	if outFile == "" {
-		outFile = strings.ToLower(types[0]) + "_goqb.go"
-	}
-
-	if err := os.WriteFile(outFile, formatted, 0644); err != nil {
-		log.Fatalf("goqb-gen: write error: %v", err)
-	}
-
-	fmt.Printf("goqb-gen: wrote %s (%d structs)\n", outFile, len(structs))
+	return formatted
 }
 
 func containsType(types []string, name string) bool {

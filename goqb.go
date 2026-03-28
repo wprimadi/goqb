@@ -228,4 +228,3 @@ func (d *DB) prepareQuery(ctx context.Context, query string) (string, *sql.Stmt,
 	stmt, err := d.cache.getOrPrepare(ctx, d.db, converted)
 	return converted, stmt, func() {}, err
 }
-

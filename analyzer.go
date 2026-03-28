@@ -43,8 +43,19 @@ type Warning struct {
 // about potential query issues. This is useful for development-time checks.
 func (b *Builder) Analyze() []Warning {
 	var warnings []Warning
+	warnings = b.checkSelectStar(warnings)
+	warnings = b.checkNoTable(warnings)
+	warnings = b.checkNoWhere(warnings)
+	warnings = b.checkNoLimit(warnings)
+	warnings = b.checkOffsetWithoutLimit(warnings)
+	warnings = b.checkGroupByStar(warnings)
+	warnings = b.checkJoinStar(warnings)
+	warnings = b.checkMixedAndOr(warnings)
+	warnings = b.checkLargeInClause(warnings)
+	return warnings
+}
 
-	// Check: SELECT * (no explicit columns)
+func (b *Builder) checkSelectStar(warnings []Warning) []Warning {
 	if len(b.selects) == 0 {
 		warnings = append(warnings, Warning{
 			Level:      WarnLow,
@@ -52,8 +63,10 @@ func (b *Builder) Analyze() []Warning {
 			Suggestion: "Use Select() to specify only needed columns for better performance",
 		})
 	}
+	return warnings
+}
 
-	// Check: No table
+func (b *Builder) checkNoTable(warnings []Warning) []Warning {
 	if b.table == "" {
 		warnings = append(warnings, Warning{
 			Level:      WarnHigh,
@@ -61,9 +74,10 @@ func (b *Builder) Analyze() []Warning {
 			Suggestion: "Call Table() before executing the query",
 		})
 	}
+	return warnings
+}
 
-	// Check: No WHERE on what looks like it could be UPDATE/DELETE context
-	// We check the builder state, not the operation. The caller decides.
+func (b *Builder) checkNoWhere(warnings []Warning) []Warning {
 	if len(b.wheres) == 0 && b.table != "" {
 		warnings = append(warnings, Warning{
 			Level:      WarnMedium,
@@ -71,8 +85,10 @@ func (b *Builder) Analyze() []Warning {
 			Suggestion: "Add Where() conditions to avoid operating on all rows",
 		})
 	}
+	return warnings
+}
 
-	// Check: No LIMIT on query
+func (b *Builder) checkNoLimit(warnings []Warning) []Warning {
 	if !b.hasLim && len(b.wheres) == 0 {
 		warnings = append(warnings, Warning{
 			Level:      WarnLow,
@@ -80,8 +96,10 @@ func (b *Builder) Analyze() []Warning {
 			Suggestion: "Add Limit() to constrain result size",
 		})
 	}
+	return warnings
+}
 
-	// Check: OFFSET without LIMIT
+func (b *Builder) checkOffsetWithoutLimit(warnings []Warning) []Warning {
 	if b.hasOff && !b.hasLim {
 		warnings = append(warnings, Warning{
 			Level:      WarnMedium,
@@ -89,8 +107,10 @@ func (b *Builder) Analyze() []Warning {
 			Suggestion: "Add Limit() when using Offset() for predictable pagination",
 		})
 	}
+	return warnings
+}
 
-	// Check: GROUP BY without HAVING or aggregate in SELECT
+func (b *Builder) checkGroupByStar(warnings []Warning) []Warning {
 	if len(b.groups) > 0 && len(b.selects) == 0 {
 		warnings = append(warnings, Warning{
 			Level:      WarnLow,
@@ -98,8 +118,10 @@ func (b *Builder) Analyze() []Warning {
 			Suggestion: "Use Select() with aggregate functions when using GroupBy()",
 		})
 	}
+	return warnings
+}
 
-	// Check: JOIN without SELECT columns (likely returns ambiguous *)
+func (b *Builder) checkJoinStar(warnings []Warning) []Warning {
 	if len(b.joins) > 0 && len(b.selects) == 0 {
 		warnings = append(warnings, Warning{
 			Level:      WarnMedium,
@@ -107,8 +129,10 @@ func (b *Builder) Analyze() []Warning {
 			Suggestion: "Use Select() with table-qualified columns (e.g., users.id) in JOIN queries",
 		})
 	}
+	return warnings
+}
 
-	// Check: Multiple ORs without grouping (potential logic error)
+func (b *Builder) checkMixedAndOr(warnings []Warning) []Warning {
 	orCount := 0
 	andCount := 0
 	for _, w := range b.wheres {
@@ -125,8 +149,10 @@ func (b *Builder) Analyze() []Warning {
 			Suggestion: "Consider using parenthesized raw WHERE for complex logic",
 		})
 	}
+	return warnings
+}
 
-	// Check: Large IN clause (performance concern)
+func (b *Builder) checkLargeInClause(warnings []Warning) []Warning {
 	for _, w := range b.wheres {
 		if strings.Contains(w.condition, " IN (") && len(w.args) > 100 {
 			warnings = append(warnings, Warning{
@@ -136,7 +162,6 @@ func (b *Builder) Analyze() []Warning {
 			})
 		}
 	}
-
 	return warnings
 }
 

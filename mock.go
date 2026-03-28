@@ -40,11 +40,11 @@ type QueryLog struct {
 //	qb.Table("users").Where("id = ?", 1).Get(&users)
 //	if mock.QueryCount() != 1 { t.Error("expected 1 query") }
 type MockDB struct {
-	mu       sync.Mutex
-	queries  []QueryLog
-	execFn   func(query string, args []interface{}) (sql.Result, error)
-	queryFn  func(query string, args []interface{}) (*sql.Rows, error)
-	stmtFn   func(query string) (*sql.Stmt, error)
+	mu      sync.Mutex
+	queries []QueryLog
+	execFn  func(query string, args []interface{}) (sql.Result, error)
+	queryFn func(query string, args []interface{}) (*sql.Rows, error)
+	stmtFn  func(query string) (*sql.Stmt, error)
 }
 
 // NewMockDB creates a new MockDB with default behaviors.

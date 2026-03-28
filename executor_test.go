@@ -765,4 +765,3 @@ func (m *mockLog) Error(msg string, args ...interface{}) {
 		m.callback(msg, args...)
 	}
 }
-

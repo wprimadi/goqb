@@ -226,7 +226,9 @@ func TestInsertReturningNotSupported(t *testing.T) {
 	_, _ = sqlDB.Exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)")
 
 	qb := New(sqlDB, WithDialect(DialectSQLite))
-	var dest struct{ ID int64 `db:"id"` }
+	var dest struct {
+		ID int64 `db:"id"`
+	}
 	_, err := qb.Table("t").InsertReturning(
 		map[string]interface{}{"name": "test"},
 		&dest, "id",

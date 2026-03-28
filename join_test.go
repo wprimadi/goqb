@@ -149,8 +149,8 @@ func TestLeftJoinIntegration(t *testing.T) {
 	// Bob has no orders
 
 	type UserOrder struct {
-		Name  string  `db:"name"`
-		Total *int    `db:"total"` // nullable for LEFT JOIN
+		Name  string `db:"name"`
+		Total *int   `db:"total"` // nullable for LEFT JOIN
 	}
 
 	var results []UserOrder

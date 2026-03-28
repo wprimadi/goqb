@@ -250,33 +250,10 @@ func (b *Builder) buildSelect() (string, []interface{}) {
 	sb.WriteString(b.table)
 
 	// JOINS
-	for _, j := range b.joins {
-		sb.WriteByte(' ')
-		sb.WriteString(j.joinType)
-		sb.WriteByte(' ')
-		sb.WriteString(j.table)
-		if j.condition != "" {
-			sb.WriteString(" ON ")
-			sb.WriteString(j.condition)
-		}
-		args = append(args, j.args...)
-	}
+	args = b.writeJoinClauses(&sb, args)
 
 	// WHERE
-	if len(b.wheres) > 0 {
-		sb.WriteString(" WHERE ")
-		for i, w := range b.wheres {
-			if i > 0 {
-				if w.or {
-					sb.WriteString(" OR ")
-				} else {
-					sb.WriteString(" AND ")
-				}
-			}
-			sb.WriteString(w.condition)
-			args = append(args, w.args...)
-		}
-	}
+	args = b.writeWhereClauses(&sb, args)
 
 	// GROUP BY
 	if len(b.groups) > 0 {
@@ -285,29 +262,10 @@ func (b *Builder) buildSelect() (string, []interface{}) {
 	}
 
 	// HAVING
-	if len(b.havings) > 0 {
-		sb.WriteString(" HAVING ")
-		for i, h := range b.havings {
-			if i > 0 {
-				sb.WriteString(" AND ")
-			}
-			sb.WriteString(h.condition)
-			args = append(args, h.args...)
-		}
-	}
+	args = b.writeHavingClauses(&sb, args)
 
 	// ORDER BY
-	if len(b.orders) > 0 {
-		sb.WriteString(" ORDER BY ")
-		for i, o := range b.orders {
-			if i > 0 {
-				sb.WriteString(", ")
-			}
-			sb.WriteString(o.column)
-			sb.WriteByte(' ')
-			sb.WriteString(o.direction)
-		}
-	}
+	b.writeOrderClauses(&sb)
 
 	// LIMIT
 	if b.hasLim {
@@ -322,6 +280,70 @@ func (b *Builder) buildSelect() (string, []interface{}) {
 	}
 
 	return sb.String(), args
+}
+
+func (b *Builder) writeJoinClauses(sb *strings.Builder, args []interface{}) []interface{} {
+	for _, j := range b.joins {
+		sb.WriteByte(' ')
+		sb.WriteString(j.joinType)
+		sb.WriteByte(' ')
+		sb.WriteString(j.table)
+		if j.condition != "" {
+			sb.WriteString(" ON ")
+			sb.WriteString(j.condition)
+		}
+		args = append(args, j.args...)
+	}
+	return args
+}
+
+func (b *Builder) writeWhereClauses(sb *strings.Builder, args []interface{}) []interface{} {
+	if len(b.wheres) == 0 {
+		return args
+	}
+	sb.WriteString(" WHERE ")
+	for i, w := range b.wheres {
+		if i > 0 {
+			if w.or {
+				sb.WriteString(" OR ")
+			} else {
+				sb.WriteString(" AND ")
+			}
+		}
+		sb.WriteString(w.condition)
+		args = append(args, w.args...)
+	}
+	return args
+}
+
+func (b *Builder) writeHavingClauses(sb *strings.Builder, args []interface{}) []interface{} {
+	if len(b.havings) == 0 {
+		return args
+	}
+	sb.WriteString(" HAVING ")
+	for i, h := range b.havings {
+		if i > 0 {
+			sb.WriteString(" AND ")
+		}
+		sb.WriteString(h.condition)
+		args = append(args, h.args...)
+	}
+	return args
+}
+
+func (b *Builder) writeOrderClauses(sb *strings.Builder) {
+	if len(b.orders) == 0 {
+		return
+	}
+	sb.WriteString(" ORDER BY ")
+	for i, o := range b.orders {
+		if i > 0 {
+			sb.WriteString(", ")
+		}
+		sb.WriteString(o.column)
+		sb.WriteByte(' ')
+		sb.WriteString(o.direction)
+	}
 }
 
 // buildInsert builds an INSERT query string and its arguments.
@@ -661,8 +683,6 @@ func (b *Builder) Exists() (bool, error) {
 	}
 	return count > 0, nil
 }
-
-
 
 // Pluck retrieves a single column's values and scans into a slice.
 func (b *Builder) Pluck(column string, dest interface{}) error {
